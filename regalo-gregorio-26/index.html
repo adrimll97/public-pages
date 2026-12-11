@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Obelisk Miner - Boss Fight</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ui-bg: #2a2323;
+      --ui-panel: #3b3131;
+      --ui-border: #141010;
+      --ui-highlight: #5a4c4c;
+      --hp-red: #d9383a;
+      --hp-dark: #5c191a;
+      --armor-blue: #3b7dd8;
+      --time-gold: #e09f3e;
+      --neon-green: #a6ff4d;
+      --crit-purple: #d65db1;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Press Start 2P', monospace;
+      background: #9bb5e8;
+      color: #ffffff;
+    }
+
+    .game-world {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      background:
+        radial-gradient(circle at 20% 25%, rgba(255,255,255,0.45) 0 40px, transparent 41px),
+        radial-gradient(circle at 80% 70%, rgba(255,255,255,0.35) 0 65px, transparent 66px),
+        linear-gradient(135deg, #b8cef8 0%, #99b4e8 45%, #88a4dc 100%);
+      border-left: 4px solid #141010;
+      border-right: 4px solid #141010;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .bg-snowflake {
+      position: absolute;
+      color: rgba(245, 200, 90, 0.35);
+      font-size: 90px;
+      pointer-events: none;
+      z-index: 0;
+      text-shadow: 2px 2px 0 rgba(255,255,255,0.2);
+    }
+
+    /* HUD Superior */
+    .top-hud {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 8px 4px;
+      gap: 8px;
+    }
+
+    .stat-box {
+      background: var(--ui-panel);
+      border: 3px solid var(--ui-border);
+      box-shadow: inset 0 2px 0 var(--ui-highlight), 0 3px 0 rgba(0,0,0,0.4);
+      padding: 7px 9px;
+      min-width: 148px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pickaxe-icon {
+      width: 24px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .stat-text {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .stat-label {
+      font-size: 7px;
+      color: #d8cccc;
+      letter-spacing: -0.3px;
+    }
+
+    .stat-value {
+      font-size: 10px;
+      color: #ffffff;
+      text-shadow: 1px 1px 0 #000;
+    }
+
+    /* Panel Central de Vida y Armadura */
+    .boss-panel {
+      position: relative;
+      z-index: 10;
+      margin: 4px auto 0;
+      width: 88%;
+      background: var(--ui-panel);
+      border: 3px solid var(--ui-border);
+      box-shadow: inset 0 2px 0 var(--ui-highlight), 0 4px 0 rgba(0,0,0,0.45);
+      padding: 8px 10px 10px;
+    }
+
+    .panel-row-top {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .mini-stat {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .mini-label {
+      font-size: 7px;
+      color: #e6dada;
+      text-shadow: 1px 1px 0 #000;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 16px;
+      background: #1f1919;
+      border: 2px solid #141010;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .bar-fill-armor {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 100%;
+      background: linear-gradient(180deg, #5ca0f2 0%, #3169b8 100%);
+      transition: width 0.06s linear;
+    }
+
+    .bar-fill-time {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 100%;
+      background: linear-gradient(180deg, #f3b856 0%, #c88324 100%);
+      transition: width 0.25s linear;
+    }
+
+    .bar-text {
+      position: relative;
+      z-index: 2;
+      font-size: 8px;
+      color: #fff;
+      text-shadow: 1px 1px 0 #000, -1px -1px 0 #000;
+    }
+
+    .hp-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Fila flexible para que el porcentaje vaya a la izquierda sin pisar la barra */
+    .hp-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hp-heart {
+      flex-shrink: 0;
+      background: #4cd137;
+      border: 2px solid #141010;
+      padding: 4px 6px;
+      font-size: 7px;
+      color: #fff;
+      text-shadow: 1px 1px 0 #000;
+      box-shadow: 0 2px 0 #000;
+      min-width: 42px;
+      text-align: center;
+    }
+
+    .hp-bar-wrapper {
+      position: relative;
+      flex: 1;
+      height: 22px;
+      background: var(--hp-dark);
+      border: 2px solid #141010;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .hp-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 100%;
+      background: linear-gradient(180deg, #f25456 0%, #c92a2c 65%, #9e1c1e 100%);
+      transition: width 0.05s linear;
+    }
+
+    /* Zona interactiva del Obelisco */
+    .arena {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+      cursor: pointer;
+    }
+
+    .tap-hint {
+      position: absolute;
+      top: 10px;
+      font-size: 7px;
+      color: #fff;
+      background: rgba(20, 16, 16, 0.8);
+      border: 2px solid #141010;
+      padding: 6px 10px;
+      animation: pulseHint 1.1s infinite alternate;
+      pointer-events: none;
+      text-align: center;
+    }
+
+    @keyframes pulseHint {
+      from { transform: translateY(0); opacity: 0.85; }
+      to { transform: translateY(-4px); opacity: 1; }
+    }
+
+    .obelisk-container {
+      position: relative;
+      width: 240px;
+      height: 300px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .obelisk-container.hit {
+      animation: obeliskShake 0.09s ease-in-out;
+    }
+
+    .obelisk-container.hit svg {
+      filter: brightness(1.38) drop-shadow(0 0 10px #a6ff4d);
+    }
+
+    @keyframes obeliskShake {
+      0% { transform: translate(0, 0) scale(1); }
+      25% { transform: translate(-5px, 2px) scale(0.98); }
+      50% { transform: translate(5px, -2px) scale(1.01); }
+      75% { transform: translate(-3px, -1px) scale(0.99); }
+      100% { transform: translate(0, 0) scale(1); }
+    }
+
+    .obelisk-shadow {
+      position: absolute;
+      bottom: 12px;
+      width: 155px;
+      height: 34px;
+      background: rgba(25, 35, 65, 0.4);
+      border-radius: 50%;
+    }
+
+    /* Números de daño flotantes siempre sobre el obelisco */
+    .damage-float {
+      position: absolute;
+      font-size: 11px;
+      font-weight: bold;
+      pointer-events: none;
+      z-index: 20;
+      text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+      animation: floatUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .damage-normal { color: #ffd166; }
+    .damage-crit { color: #a6ff4d; font-size: 13px; }
+    .damage-super { color: #ff6bd6; font-size: 14px; }
+
+    @keyframes floatUp {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(0.8);
+      }
+      30% {
+        opacity: 1;
+        transform: translate(calc(-50% + var(--dx)), -24px) scale(1.15);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--dx)), -64px) scale(0.95);
+      }
+    }
+
+    .particle {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border: 1px solid #141010;
+      pointer-events: none;
+      z-index: 18;
+      animation: particleFly 0.55s ease-out forwards;
+    }
+
+    @keyframes particleFly {
+      0% { opacity: 1; transform: translate(0, 0) scale(1); }
+      100% { opacity: 0; transform: translate(var(--px), var(--py)) scale(0.3); }
+    }
+
+    /* Botón de Reclamar Recompensa */
+    .claim-wrapper {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      z-index: 25;
+      animation: popIn 0.45s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+    }
+
+    .claim-wrapper.visible {
+      display: flex;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.4); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .chest-badge {
+      font-size: 11px;
+      color: #ffe66d;
+      background: #2a2323;
+      border: 3px solid #141010;
+      padding: 8px 12px;
+      text-shadow: 2px 2px 0 #000;
+      box-shadow: 0 4px 0 rgba(0,0,0,0.4);
+    }
+
+    .btn-claim {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 13px;
+      color: #141010;
+      background: linear-gradient(180deg, #b8ff5c 0%, #6cd92b 100%);
+      border: 4px solid #141010;
+      padding: 16px 22px;
+      cursor: pointer;
+      box-shadow: inset 0 3px 0 #e4ffb8, 0 6px 0 #141010;
+      animation: btnPulse 0.9s infinite alternate;
+    }
+
+    .btn-claim:active {
+      transform: translateY(4px);
+      box-shadow: inset 0 2px 0 #e4ffb8, 0 2px 0 #141010;
+    }
+
+    @keyframes btnPulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); }
+    }
+
+    /* Pie estilo escuadrón */
+    .bottom-squad {
+      position: relative;
+      z-index: 8;
+      padding: 8px 14px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+
+    .squad-dots {
+      display: flex;
+      gap: 6px;
+    }
+
+    .minion-chip {
+      width: 28px;
+      height: 28px;
+      background: var(--ui-panel);
+      border: 2px solid #141010;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      box-shadow: 0 2px 0 rgba(0,0,0,0.4);
+    }
+
+    .minion-chip.attacking {
+      animation: minionHop 0.14s ease-out;
+    }
+
+    @keyframes minionHop {
+      0% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+      100% { transform: translateY(0); }
+    }
+
+    /* Modal de Recompensa */
+    .reward-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 8, 12, 0.9);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .reward-modal.open {
+      display: flex;
+      animation: fadeIn 0.3s ease-out forwards;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .reward-card {
+      width: 100%;
+      max-width: 410px;
+      background: #241e1e;
+      border: 4px solid #141010;
+      box-shadow: inset 0 3px 0 #594a4a, 0 0 0 3px #e09f3e, 0 12px 30px rgba(0,0,0,0.85);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      text-align: center;
+      animation: cardDrop 0.45s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+    }
+
+    @keyframes cardDrop {
+      0% { transform: translateY(30px) scale(0.9); opacity: 0; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    .reward-header {
+      background: #171313;
+      border: 2px solid #e09f3e;
+      padding: 8px;
+      font-size: 10px;
+      color: #ffd166;
+      letter-spacing: 0.5px;
+    }
+
+    .poster-frame {
+      width: 100%;
+      border: 3px solid #141010;
+      background: #111;
+      overflow: hidden;
+    }
+
+    .poster-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-world" id="gameWorld">
+    <div class="bg-snowflake" style="top: 18%; left: -18px;">❄</div>
+    <div class="bg-snowflake" style="bottom: 12%; right: -10px; font-size: 120px;">❄</div>
+
+    <!-- HUD Superior -->
+    <header class="top-hud">
+      <div class="stat-box">
+        <svg class="pickaxe-icon" viewBox="0 0 16 16" shape-rendering="crispEdges">
+          <rect x="3" y="2" width="8" height="2" fill="#d8e2ec"/>
+          <rect x="2" y="3" width="2" height="2" fill="#9fb3c8"/>
+          <rect x="10" y="3" width="2" height="2" fill="#9fb3c8"/>
+          <rect x="6" y="4" width="2" height="2" fill="#8d5524"/>
+          <rect x="5" y="6" width="2" height="2" fill="#8d5524"/>
+          <rect x="4" y="8" width="2" height="2" fill="#8d5524"/>
+          <rect x="3" y="10" width="2" height="2" fill="#8d5524"/>
+          <rect x="2" y="12" width="2" height="2" fill="#6b3e19"/>
+        </svg>
+        <div class="stat-text">
+          <span class="stat-label">Damage Dealt</span>
+          <span class="stat-value" id="damageDealt">0</span>
+        </div>
+      </div>
+
+      <div class="stat-box">
+        <svg class="pickaxe-icon" viewBox="0 0 16 16" shape-rendering="crispEdges">
+          <rect x="3" y="2" width="8" height="2" fill="#ff9f1c"/>
+          <rect x="2" y="3" width="2" height="2" fill="#e71d36"/>
+          <rect x="10" y="3" width="2" height="2" fill="#e71d36"/>
+          <rect x="6" y="4" width="2" height="2" fill="#8d5524"/>
+          <rect x="5" y="6" width="2" height="2" fill="#8d5524"/>
+          <rect x="4" y="8" width="2" height="2" fill="#8d5524"/>
+          <rect x="3" y="10" width="2" height="2" fill="#8d5524"/>
+          <rect x="2" y="12" width="2" height="2" fill="#6b3e19"/>
+        </svg>
+        <div class="stat-text">
+          <span class="stat-label">Damage Per Sec</span>
+          <span class="stat-value" id="dpsValue">0</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Panel de Vida y Armadura -->
+    <section class="boss-panel">
+      <div class="panel-row-top">
+        <div class="mini-stat">
+          <span class="mini-label">Armor</span>
+          <div class="bar-track">
+            <div class="bar-fill-armor" id="armorFill"></div>
+            <span class="bar-text" id="armorText">1.26t</span>
+          </div>
+        </div>
+        <div class="mini-stat">
+          <span class="mini-label">Time Left</span>
+          <div class="bar-track">
+            <div class="bar-fill-time" id="timeFill"></div>
+            <span class="bar-text" id="timeText">05:00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hp-section">
+        <span class="mini-label">Obelisk Health</span>
+        <div class="hp-row">
+          <div class="hp-heart" id="hpPercent">100%</div>
+          <div class="hp-bar-wrapper">
+            <div class="hp-fill" id="hpFill"></div>
+            <span class="bar-text" id="hpText">42.20q</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Área Central del Obelisco -->
+    <main class="arena" id="arena">
+      <div class="tap-hint" id="tapHint">TAP OR HOLD TO MINE!</div>
+
+      <div class="obelisk-container" id="obeliskContainer">
+        <div class="obelisk-shadow"></div>
+        <!-- Obelisco Isométrico de 7 Pilares estilo Obelisk Miner -->
+        <svg id="obeliskSvg" width="230" height="290" viewBox="0 0 96 120" shape-rendering="crispEdges">
+          <!-- Isla flotante base -->
+          <polygon points="22,86 48,76 74,86 74,98 48,110 22,98" fill="#463352" stroke="#18121e" stroke-width="2"/>
+          <polygon points="22,86 48,96 74,86 48,76" fill="#6b8e4e" stroke="#18121e" stroke-width="1.5"/>
+          <polygon points="28,101 48,110 68,101 64,112 48,116 32,112" fill="#2d1f36"/>
+
+          <!-- Pilar trasero superior central -->
+          <g>
+            <polygon points="40,14 48,9 56,14 56,42 40,42" fill="#3b4736" stroke="#141010" stroke-width="1.5"/>
+            <polygon points="40,14 48,9 56,14 48,19" fill="#687a52" stroke="#141010" stroke-width="1"/>
+            <polyline points="41,14 48,19 55,14" fill="none" stroke="#b8ff4d" stroke-width="1.5"/>
+            <line x1="48" y1="19" x2="48" y2="40" stroke="#b8ff4d" stroke-width="1.5"/>
+          </g>
+
+          <!-- Pilar trasero izquierdo -->
+          <g>
+            <polygon points="22,22 31,17 40,22 40,74 22,74" fill="#364231" stroke="#141010" stroke-width="1.5"/>
+            <polygon points="22,22 31,17 40,22 31,27" fill="#62754d"/>
+            <polyline points="23,22 31,27 39,22" fill="none" stroke="#a6ff4d" stroke-width="1.4"/>
+            <line x1="31" y1="27" x2="31" y2="73" stroke="#a6ff4d" stroke-width="1.4"/>
+            <line x1="23" y1="22" x2="23" y2="73" stroke="#8ce639" stroke-width="1.2"/>
+          </g>
+
+          <!-- Pilar trasero derecho -->
+          <g>
+            <polygon points="56,22 65,17 74,22 74,74 56,74" fill="#364231" stroke="#141010" stroke-width="1.5"/>
+            <polygon points="56,22 65,17 74,22 65,27" fill="#62754d"/>
+            <polyline points="57,22 65,27 73,22" fill="none" stroke="#a6ff4d" stroke-width="1.4"/>
+            <line x1="65" y1="27" x2="65" y2="73" stroke="#a6ff4d" stroke-width="1.4"/>
+            <line x1="73" y1="22" x2="73" y2="73" stroke="#8ce639" stroke-width="1.2"/>
+          </g>
+
+          <!-- Pilar lateral izquierdo medio -->
+          <g>
+            <polygon points="10,36 18,31 26,36 26,82 10,82" fill="#46543e" stroke="#141010" stroke-width="1.5"/>
+            <polygon points="18,31 26,36 26,82 18,86" fill="#323d2d"/>
+            <polygon points="10,36 18,31 26,36 18,41" fill="#73875b"/>
+            <polyline points="11,36 18,41 25,36" fill="none" stroke="#b8ff4d" stroke-width="1.5"/>
+            <line x1="18" y1="41" x2="18" y2="85" stroke="#b8ff4d" stroke-width="1.5"/>
+            <line x1="11" y1="36" x2="11" y2="81" stroke="#8ce639" stroke-width="1.2"/>
+            <line x1="13" y1="47" x2="16" y2="50" stroke="#c8ff75" stroke-width="1.4"/>
+            <line x1="13" y1="56" x2="16" y2="59" stroke="#c8ff75" stroke-width="1.4"/>
+            <line x1="13" y1="65" x2="16" y2="68" stroke="#c8ff75" stroke-width="1.4"/>
+          </g>
+
+          <!-- Pilar lateral derecho medio -->
+          <g>
+            <polygon points="70,36 78,31 86,36 86,82 70,82" fill="#46543e" stroke="#141010" stroke-width="1.5"/>
+            <polygon points="78,31 86,36 86,82 78,86" fill="#323d2d"/>
+            <polygon points="70,36 78,31 86,36 78,41" fill="#73875b"/>
+            <polyline points="71,36 78,41 85,36" fill="none" stroke="#b8ff4d" stroke-width="1.5"/>
+            <line x1="78" y1="41" x2="78" y2="85" stroke="#b8ff4d" stroke-width="1.5"/>
+            <line x1="85" y1="36" x2="85" y2="81" stroke="#8ce639" stroke-width="1.2"/>
+            <line x1="80" y1="50" x2="83" y2="47" stroke="#c8ff75" stroke-width="1.4"/>
+            <line x1="80" y1="59" x2="83" y2="56" stroke="#c8ff75" stroke-width="1.4"/>
+            <line x1="80" y1="68" x2="83" y2="65" stroke="#c8ff75" stroke-width="1.4"/>
+          </g>
+
+          <!-- Pilar frontal izquierdo bajo -->
+          <g>
+            <polygon points="18,52 26,47 34,52 34,88 18,88" fill="#4f5e46" stroke="#141010" stroke-width="1.5"/>
+            <polygon points="26,47 34,52 34,88 26,92" fill="#384432"/>
+            <polygon points="18,52 26,47 34,52 26,57" fill="#7c9163"/>
+            <polyline points="19,52 26,57 33,52" fill="none" stroke="#c8ff75" stroke-width="1.5"/>
+            <line x1="26" y1="57" x2="26" y2="91" stroke="#c8ff75" stroke-width="1.5"/>
+            <line x1="19" y1="52" x2="19" y2="87" stroke="#9ef048" stroke-width="1.2"/>
+            <rect x="21" y="64" width="2" height="5" fill="#d4ff8a"/>
+            <rect x="21" y="73" width="2" height="4" fill="#d4ff8a"/>
+          </g>
+
+          <!-- Pilar frontal derecho bajo -->
+          <g>
+            <polygon points="62,52 70,47 78,52 78,88 62,88" fill="#4f5e46" stroke="#141010" stroke-width="1.5"/>
+            <polygon points="70,47 78,52 78,88 70,92" fill="#384432"/>
+            <polygon points="62,52 70,47 78,52 70,57" fill="#7c9163"/>
+            <polyline points="63,52 70,57 77,52" fill="none" stroke="#c8ff75" stroke-width="1.5"/>
+            <line x1="70" y1="57" x2="70" y2="91" stroke="#c8ff75" stroke-width="1.5"/>
+            <line x1="77" y1="52" x2="77" y2="87" stroke="#9ef048" stroke-width="1.2"/>
+            <rect x="73" y="64" width="2" height="5" fill="#d4ff8a"/>
+            <rect x="73" y="73" width="2" height="4" fill="#d4ff8a"/>
+          </g>
+
+          <!-- Gran Monolito Central Frontal -->
+          <g>
+            <polygon points="34,26 48,19 62,26 62,92 48,98 34,92" fill="#526348" stroke="#141010" stroke-width="1.8"/>
+            <polygon points="48,19 62,26 62,92 48,98" fill="#3b4734"/>
+            <polygon points="34,26 48,19 62,26 48,33" fill="#829968" stroke="#141010" stroke-width="1.2"/>
+            <polyline points="35,26 48,33 61,26" fill="none" stroke="#d4ff8a" stroke-width="1.8"/>
+            <line x1="48" y1="33" x2="48" y2="97" stroke="#d4ff8a" stroke-width="2"/>
+            <line x1="35" y1="26" x2="35" y2="91" stroke="#a6ff4d" stroke-width="1.5"/>
+            <line x1="61" y1="26" x2="61" y2="91" stroke="#a6ff4d" stroke-width="1.5"/>
+
+            <!-- Bandas diagonales cara izquierda -->
+            <line x1="38" y1="38" x2="45" y2="43" stroke="#c8ff75" stroke-width="1.8"/>
+            <line x1="38" y1="47" x2="45" y2="52" stroke="#c8ff75" stroke-width="1.8"/>
+            <line x1="38" y1="56" x2="45" y2="61" stroke="#c8ff75" stroke-width="1.8"/>
+            <line x1="38" y1="65" x2="45" y2="70" stroke="#c8ff75" stroke-width="1.8"/>
+            <line x1="38" y1="74" x2="45" y2="79" stroke="#c8ff75" stroke-width="1.8"/>
+            <line x1="38" y1="83" x2="45" y2="88" stroke="#c8ff75" stroke-width="1.8"/>
+
+            <!-- Runas verticales cara derecha -->
+            <rect x="52" y="38" width="2" height="6" fill="#d4ff8a"/>
+            <rect x="56" y="40" width="2" height="4" fill="#a6ff4d"/>
+            <rect x="52" y="49" width="2" height="6" fill="#d4ff8a"/>
+            <rect x="55" y="49" width="3" height="2" fill="#d4ff8a"/>
+            <rect x="55" y="53" width="3" height="2" fill="#d4ff8a"/>
+            <rect x="52" y="60" width="5" height="2" fill="#d4ff8a"/>
+            <rect x="54" y="62" width="2" height="4" fill="#a6ff4d"/>
+            <rect x="52" y="71" width="2" height="6" fill="#d4ff8a"/>
+            <rect x="56" y="72" width="2" height="5" fill="#d4ff8a"/>
+            <polygon points="53,82 57,82 55,87" fill="#d4ff8a"/>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Botón de Recompensa -->
+      <div class="claim-wrapper" id="claimWrapper">
+        <div class="chest-badge">★ OBELISK DESTROYED! ★</div>
+        <button class="btn-claim" id="btnClaim">CLAIM REWARD</button>
+      </div>
+    </main>
+
+    <!-- Escuadrón inferior -->
+    <footer class="bottom-squad">
+      <div class="squad-dots">
+        <div class="minion-chip">🐰</div>
+        <div class="minion-chip">🐧</div>
+        <div class="minion-chip">🦎</div>
+        <div class="minion-chip">⛏️</div>
+        <div class="minion-chip">🦆</div>
+      </div>
+      <div class="minion-chip" style="background:#8b2635;">🎁</div>
+    </footer>
+  </div>
+
+  <!-- Modal con la Imagen -->
+  <div class="reward-modal" id="rewardModal">
+    <div class="reward-card">
+      <div class="reward-header">★ LEGENDARY DROP UNLOCKED ★</div>
+      <div class="poster-frame">
+        <img src="sorpresa.jpg" alt="Concierto Paulo Londra - 21 Mar 2027 - Movistar Arena, Madrid" />
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TOTAL_CLICKS_TO_BREAK = 200;
+    const ARMOR_BREAK_CLICKS = 25;
+    const MAX_HP_Q = 42.20;
+    const MAX_ARMOR_T = 1.26;
+    const HOLD_INTERVAL_MS = 100; // 10 golpes por segundo al mantener pulsado
+
+    let currentClicks = 0;
+    let isBroken = false;
+    let clickTimestamps = [];
+    let secondsLeft = 300;
+    let holdTimer = null;
+
+    const arena = document.getElementById('arena');
+    const obeliskContainer = document.getElementById('obeliskContainer');
+    const tapHint = document.getElementById('tapHint');
+    const damageDealtEl = document.getElementById('damageDealt');
+    const dpsValueEl = document.getElementById('dpsValue');
+    const armorFillEl = document.getElementById('armorFill');
+    const armorTextEl = document.getElementById('armorText');
+    const hpFillEl = document.getElementById('hpFill');
+    const hpTextEl = document.getElementById('hpText');
+    const hpPercentEl = document.getElementById('hpPercent');
+    const timeFillEl = document.getElementById('timeFill');
+    const timeTextEl = document.getElementById('timeText');
+    const claimWrapper = document.getElementById('claimWrapper');
+    const btnClaim = document.getElementById('btnClaim');
+    const rewardModal = document.getElementById('rewardModal');
+    const squadChips = document.querySelectorAll('.minion-chip');
+
+    const timerInterval = setInterval(() => {
+      if (isBroken) return;
+      if (secondsLeft > 1) {
+        secondsLeft--;
+        const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
+        const secs = String(secondsLeft % 60).padStart(2, '0');
+        timeTextEl.textContent = `${mins}:${secs}`;
+        timeFillEl.style.width = `${(secondsLeft / 300) * 100}%`;
+      }
+    }, 1000);
+
+    setInterval(() => {
+      if (isBroken) {
+        dpsValueEl.textContent = '0';
+        return;
+      }
+      const now = performance.now();
+      clickTimestamps = clickTimestamps.filter(t => now - t <= 1000);
+      const clicksPerSec = clickTimestamps.length;
+      const avgDmgPerHit = MAX_HP_Q / TOTAL_CLICKS_TO_BREAK;
+      const currentDps = clicksPerSec * avgDmgPerHit;
+      dpsValueEl.textContent = currentDps > 0 ? `${currentDps.toFixed(2)}q` : '0';
+    }, 100);
+
+    function spawnFloatingDamage(x, y, dmgValue, tier) {
+      const el = document.createElement('div');
+      el.className = `damage-float ${tier}`;
+      el.textContent = `${dmgValue.toFixed(2)}q${tier !== 'damage-normal' ? '!' : ''}`;
+      const dx = (Math.random() - 0.5) * 60;
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.style.setProperty('--dx', `${dx}px`);
+      arena.appendChild(el);
+      setTimeout(() => el.remove(), 650);
+    }
+
+    function spawnParticles(x, y, count = 5) {
+      const colors = ['#a6ff4d', '#d4ff8a', '#ffd166', '#627849'];
+      for (let i = 0; i < count; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        p.style.left = `${x}px`;
+        p.style.top = `${y}px`;
+        p.style.background = colors[Math.floor(Math.random() * colors.length)];
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 30 + Math.random() * 60;
+        p.style.setProperty('--px', `${Math.cos(angle) * dist}px`);
+        p.style.setProperty('--py', `${Math.sin(angle) * dist}px`);
+        arena.appendChild(p);
+        setTimeout(() => p.remove(), 550);
+      }
+    }
+
+    function performMineHit() {
+      if (isBroken) {
+        stopHoldMining();
+        return;
+      }
+
+      if (currentClicks === 0 && tapHint) {
+        tapHint.style.display = 'none';
+      }
+
+      currentClicks++;
+      clickTimestamps.push(performance.now());
+
+      if (navigator.vibrate) {
+        navigator.vibrate(10);
+      }
+
+      const arenaRect = arena.getBoundingClientRect();
+      const obRect = obeliskContainer.getBoundingClientRect();
+      const obCenterX = (obRect.left - arenaRect.left) + (obRect.width / 2);
+      const obCenterY = (obRect.top - arenaRect.top) + (obRect.height * 0.48);
+
+      const hitX = obCenterX + (Math.random() - 0.5) * 76;
+      const hitY = obCenterY + (Math.random() - 0.5) * 90;
+
+      const progress = Math.min(1, currentClicks / TOTAL_CLICKS_TO_BREAK);
+      const remainingRatio = Math.max(0, 1 - progress);
+      const totalDamageQ = MAX_HP_Q * progress;
+      const remainingHpQ = MAX_HP_Q * remainingRatio;
+
+      const armorRatio = Math.max(0, 1 - (currentClicks / ARMOR_BREAK_CLICKS));
+      armorFillEl.style.width = `${armorRatio * 100}%`;
+      armorTextEl.textContent = armorRatio > 0 ? `${(MAX_ARMOR_T * armorRatio).toFixed(2)}t` : 'BROKEN';
+
+      const pct = Math.ceil(remainingRatio * 100);
+      hpFillEl.style.width = `${remainingRatio * 100}%`;
+      hpTextEl.textContent = `${remainingHpQ.toFixed(2)}q`;
+      hpPercentEl.textContent = `${currentClicks >= TOTAL_CLICKS_TO_BREAK ? 0 : pct}%`;
+      damageDealtEl.textContent = `${totalDamageQ.toFixed(2)}q`;
+
+      obeliskContainer.classList.remove('hit');
+      void obeliskContainer.offsetWidth;
+      obeliskContainer.classList.add('hit');
+
+      const randomMinion = squadChips[currentClicks % squadChips.length];
+      randomMinion.classList.remove('attacking');
+      void randomMinion.offsetWidth;
+      randomMinion.classList.add('attacking');
+
+      const baseDmg = MAX_HP_Q / TOTAL_CLICKS_TO_BREAK;
+      const displayDmg = baseDmg * (0.9 + Math.random() * 0.25);
+      const roll = Math.random();
+      const tier = roll > 0.85 ? 'damage-super' : (roll > 0.6 ? 'damage-crit' : 'damage-normal');
+      spawnFloatingDamage(hitX, hitY, displayDmg, tier);
+      spawnParticles(hitX, hitY, 4);
+
+      if (currentClicks >= TOTAL_CLICKS_TO_BREAK) {
+        stopHoldMining();
+        breakObelisk(obCenterX, obCenterY);
+      }
+    }
+
+    function startHoldMining(e) {
+      if (isBroken) return;
+      if (e.target && e.target.closest('#btnClaim')) return;
+      if (e.cancelable) e.preventDefault();
+
+      performMineHit();
+      stopHoldMining();
+      holdTimer = setInterval(performMineHit, HOLD_INTERVAL_MS);
+    }
+
+    function stopHoldMining() {
+      if (holdTimer !== null) {
+        clearInterval(holdTimer);
+        holdTimer = null;
+      }
+    }
+
+    function breakObelisk(cx, cy) {
+      isBroken = true;
+      clearInterval(timerInterval);
+      if (navigator.vibrate) {
+        navigator.vibrate([40, 30, 80]);
+      }
+
+      spawnParticles(cx, cy, 30);
+      obeliskContainer.style.display = 'none';
+      claimWrapper.classList.add('visible');
+    }
+
+    arena.addEventListener('pointerdown', startHoldMining);
+    window.addEventListener('pointerup', stopHoldMining);
+    window.addEventListener('pointercancel', stopHoldMining);
+    arena.addEventListener('pointerleave', stopHoldMining);
+
+    btnClaim.addEventListener('click', (e) => {
+      e.stopPropagation();
+      rewardModal.classList.add('open');
+    });
+  </script>
+</body>
+</html>
